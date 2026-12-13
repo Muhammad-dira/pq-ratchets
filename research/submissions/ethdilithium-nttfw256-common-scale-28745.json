@@ -1,0 +1,41 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "ethdilithium-nttfw256-evm: 28,745 gas via common-scale radix-4 tiles, redundant ingress POP removed",
+  "claim": "For the enrolled ethdilithium-nttfw256-evm target, the candidate measures 28,745 Prague frame gas in 2,351 of 2,353 bytes, down 2,655 gas from the finalized 31,400 record (PR #310), clearing the 2,650 minimum step (rung <=28,750) by 5 gas. Differential testing against the PR #539 artifact passed 200 valid cases (zero, all q-1, edge-biased, random) at constant 28,745 gas, 256 invalid-lane position cases revert-matching, and malformed-calldata cases (empty, selector-only, wrong selector, truncated, trailing) revert/output-matching. Every executed jump lands on a JUMPDEST.",
+  "novelty": "Extension of acastellana's common-scale design (PR #539, 28,747 gas, filed without a hosted preflight): one redundant POP after the ingress validation JUMPI is removed (the word it dropped is never read; it stays below the working stack), and the five absolute jump-target constants after the deletion point are decremented by one. Net -2 gas and -1 byte versus #539.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/539",
+      "relationship": "acastellana common-scale 28,747-gas candidate; direct base of this artifact, full credit for the design. It disclosed the official checker OOMs locally on this family and was never hosted-preflighted."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/310",
+      "relationship": "Finalized 31,400-gas direct radix-4 record by Lord-Bogdanoff."
+    },
+    {
+      "reference": "ZKNoxHQ/ETHDILITHIUM src/ZKNOX_NTT_dilithium.sol (pinned f9f4fe1d84e68304b425e054c273c276fe44ba11)",
+      "relationship": "Upstream MIT transform and packing convention."
+    }
+  ],
+  "research_direction": "Common-scale 64-bit-lane radix-4 tiles with unsplit tile outputs and checker-shape lane extraction for compact ML-DSA forward NTT.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [],
+    "discovery_basis": "Live open-PR scan 2026-12-14 found PR #539 (28,747, below the 28,750 rung) with zero comments and no hosted preflight since 2026-12-12. Verified its artifact differentially (30/30 valid, exact 28,747), then searched single-instruction deletions with jump-target adjustment and invalid-position differential; exactly one deletion (ingress POP) survives, giving 28,745."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "artifact_path": "research/artifacts/ethdilithium-nttfw256-common-scale-28745.json",
+    "reproduce": "Run pnp check on this submission with the pinned evm-equivalence-v1 checker; local simulator reproduces 28,745 gas and differential equality vs the #539 artifact as described in the claim.",
+    "ratchet": "ethdilithium-nttfw256-evm"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10AcA8B4766Ffc8B931c8410190E7b6AdEc281cB",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "contributions": "Extension of acastellana PR #539 common-scale design (full design credit there); redundant-POP removal with jump-target adjustment, differential verification."
+  },
+  "limitations": "Only the enrolled compact forward ABI and Prague frame gas metric. PR #539 disclosed the official checker OOMs locally on this design family; hosted preflight outcome is not prejudged here. Clears the current rung by 5 gas, so any frontier move before merge can supersede it."
+}
