@@ -1,0 +1,56 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "leanSPHINCS WOTS+C leaf at 4,886 gas via conditional stores and precomputed address spreads",
+  "claim": "Worst-case successful execution measures 4,886 Prague gas in an exact local EVM simulator, 830 below the credited 5,716-gas frontier and below the 4,956 need (step 760). Runtime is 1,882 bytes, under the 2,048 cap. Differential testing against the credited frontier bytecode over 200 valid and 600 mutated calldata shows identical return/revert behavior.",
+  "novelty": "Step hashes are conditionally stored to the y slot when active and to a scratch slot when frozen, removing the per-step selection mask for steps 0 and 1. All 32 conditional-store addresses are precomputed once as two SWAR byte spreads (82-(q&32) and 82-((q+1)&32) for q=32-d) packed into a single stack word and extracted with BYTE, replacing per-chain address derivation. Guard validation is deferred into two accumulator words checked once at the end, and digits are spread to byte lanes with two multiply stages.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/blob/research/research/submissions/wotsc144-stack-chain-mask.json",
+      "relationship": "Credited 5,716-gas frontier; supplies the single-buffer layout, fused guard idea and unrolled chains."
+    }
+  ],
+  "research_direction": "Reduce chain-step selection and address construction cost in standalone EVM verification of 144-bit Winternitz signatures.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/blob/research/research/submissions/wotsc144-stack-chain-mask.json",
+        "title": "A single-buffer leanSPHINCS WOTS+C leaf at 5,716 gas",
+        "authors": [
+          "evgk"
+        ],
+        "relationship": "Credited frontier and direct base design.",
+        "priority_evidence": "Merged/credited on MuncleUscles/pq-ratchets:research before this submission."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/113",
+        "title": "Unrolled WOTS+C leaf and fused ABI validation",
+        "authors": [
+          "acastellana"
+        ],
+        "relationship": "Earlier credited design with fused padding check and branchless selection.",
+        "priority_evidence": "Public reference available before this contribution."
+      }
+    ],
+    "discovery_basis": "Census of the frontier bytecode per section, exact local simulator differential testing, and systematic elimination of address-derivation, step-byte, guard and selection costs; conditional-store addressing with SWAR-precomputed address spreads was the construction that cleared the step."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "ratchet": "leansphincs-144bit-wotsc-leaf-evm",
+    "artifact_path": "research/artifacts/wotsc144-addrspread-condstore-4886.json",
+    "reproduce": "Run pnp check research/submissions/wotsc144-addrspread-condstore-4886.json. The artifact source is a Yul verbatim emission of the submitted runtime."
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10AcA8B4766Ffc8B931c8410190E7b6AdEc281cB",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Conditional-store chain steps, SWAR address spreads, deferred guard accumulators, hand assembly and differential verification."
+  },
+  "limitations": "Gas covers successful zero-value calls to the standalone leaf on Prague; it excludes transaction overhead, deployment and full-signature verification. Conditional-store addresses depend on the encoding digits, which may affect symbolic checker performance."
+}
