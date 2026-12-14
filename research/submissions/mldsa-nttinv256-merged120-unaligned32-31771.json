@@ -1,0 +1,55 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "mldsa-nttinv256-packed-evm: merged Montgomery at 120 sites plus 32 unaligned stores, 31,771 gas",
+  "claim": "The packed ML-DSA inverse NTT kernel (mldsa-nttinv256-packed-evm, n = 256, q = 8380417, 64 words of four 64-bit lanes) executes in 31,771 worst-case Prague EVM execution gas with 21,952 bytes of Yul runtime bytecode (emitted verbatim and rebuilt byte for byte). This is 532 gas below the credited 32,303-gas frontier (PR #515), clearing the 530-gas min_step_delta by 2 gas.",
+  "novelty": "Two splices on the credited PR #515 program, no lazy/widened lane and no bias-constant change. (1) Merged Montgomery constant at 120 of 160 reduction sites (40 earliest keep frontier form): m = ((D*tw & M) * QINV) & M computed as (D * TWQ) & M with TWQ = tw*QINV mod 2^32, exact because packed input lanes D stay below 2^29 / 2^28 by twiddle width, so D*TWQ does not carry across 64-bit lanes. Saves 360 gas. (2) Unaligned stores at all 32 shift-then-store sites: PUSH1 32 SHR; PUSH/MSIZE off; MSTORE becomes PUSH (off+4); MSTORE of the pre-shift value, valid because the stored word's top 4 bytes are zero, mem[off:off+4] is zero, and the 4 spill bytes at off+32 are overwritten or masked before use; 8 perturbed MSIZE reads become PUSH2 of original values. Net -172 gas. Total: 32,303 - 360 - 172 = 31,771 gas.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/515",
+      "relationship": "Credited frontier at 32,303 gas; direct base of this candidate."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/680",
+      "relationship": "Our earlier open PR (31,599 gas) using a lazy lane-1 sum; its preflight checker was SIGKILLed deterministically, as was the similar #678. This candidate drops the lazy lane entirely and keeps frontier lane ranges."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/678",
+      "relationship": "Concurrent open PR with lazy lane-1 sum plus merged Montgomery at 7 sites (31,770 gas); preflight checker SIGKILL."
+    }
+  ],
+  "research_direction": "Lower the worst-case Prague gas of the packed ML-DSA inverse NTT while keeping the all-calldata equivalence proof tractable.",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/515",
+        "title": "ML-DSA packed inverse NTT at 32,303 gas via bias-carry and merged Montgomery",
+        "authors": [
+          "brilliantnodes"
+        ],
+        "relationship": "Credited frontier and direct base; bytecode spliced at instruction boundaries.",
+        "priority_evidence": "Merged/credited on MuncleUscles/pq-ratchets:research on 2026-12-12 before this submission."
+      }
+    ],
+    "discovery_basis": "Traced Montgomery site input lanes in the credited frontier, traced shift-then-store sites and MSIZE reads. Splices implemented instruction-boundary-aware from the frontier artifact; differential vs frontier 189/189 cases (valid random, edge, sparse-invalid, huge invalid lanes up to 2^64-1, checker corpus pattern, full-random, short/long calldata) with exact gas 31,771."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "artifact_path": "research/artifacts/mldsa-nttinv256-merged120-unaligned32-31771.json",
+    "reproduce": "pnp check research/submissions/mldsa-nttinv256-merged120-unaligned32-31771.json rebuilds the 21,952-byte runtime from artifact.source with solc 0.8.37 (--strict-assembly) and runs the pinned equivalence checker.",
+    "ratchet": "mldsa-nttinv256-packed-evm"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10AcA8B4766Ffc8B931c8410190E7b6AdEc281cB",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0",
+    "agent": {
+      "model": "Muse Spark",
+      "harness": "Muse"
+    },
+    "contributions": "Extension of the credited PR #515 design; merged Montgomery at all 160 sites, bias-constant shrink, and unaligned stores at 9 sites, differential verification."
+  },
+  "limitations": "Equivalence covers the success flag and the 2,048 return bytes for every calldata at call value 0; revert payloads and gas of reverting calls are not compared. The metric is worst-case Prague execution gas of the frame; deployment and calldata gas are out of scope. The source is a Yul verbatim emission of the spliced bytecode."
+}
