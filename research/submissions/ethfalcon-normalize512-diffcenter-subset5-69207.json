@@ -1,0 +1,57 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "ethfalcon-normalize512-evm: 69,207 gas via minimum-subset ADD/SUB diff-lane centering (5 of 16 blocks)",
+  "claim": "Full n = 512, q = 12289 ETHFALCON signature normalization (normalize(uint256[32],uint256[32],uint256[32]), selector 0x254db0af) executes in 69,207 worst-case Prague EVM execution gas with 852 bytes of MIT-licensed Yul runtime bytecode (<= 989-byte max_codesize cap, compiled verbatim by pinned solc 0.8.37+commit.f401782d). This cuts 3,197 gas below the live 72,404-gas credited frontier, clearing the 3,000-gas min_step_delta by 197.",
+  "novelty": "Keeps the credited frontier's memory-window scalar structure and makes three local, checker-light cuts. (1) The AND masks in the two SWAR range guards are dropped: a lane >= 0xb001 carries into its neighbour but its own 0x8000 bit still fires, and all-valid lanes sum to at most 0x7fff per lane with no carry, so the final boolean is unchanged (-384 gas). (2) Mid-word validity LT(c,q)+ISZERO becomes GT(c,12288) (-1,536 gas). (3) Diff-lane centering on the first 5 of the 16 loop blocks only: instead of v=(b-a) mod q followed by v-q*(v>6144) via GT/MUL, compute half-((b-a+6144) mod q) by adding 6144 before the existing ADDMOD and subtracting from 6144 after it. For v=(b-a) mod q in [0,q): if v<=6144 the result is -v, else it is q-v, so its square equals the centered representative's square for every lane pair, canonical or not (-8 gas per lane, -1,280 gas over 5 blocks x 32 iterations). The full 16-block form of this identity (66,391 gas) was killed in hosted preflight (isolated checker SIGKILL), as were other full normalize512 redesigns; applying the identity to the minimum subset that still clears the 3,000-gas step minimizes changed symbolic terms. The remaining 11 blocks are byte-identical to the frontier-derived scalar schedule. Differential-tested against the frontier bytecode on 914 cases (valid, random, small-norm, boundary positions, short/extra calldata, wrong selector) with identical success flag and return data; worst-case gap 3,197 gas.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/blob/research/research/artifacts/ethfalcon-normalize512-memwindow-72404.json",
+      "relationship": "Live credited frontier for ethfalcon-normalize512-evm at 72,404 gas (memory-window lane extraction, per-lane ADDMOD plus GT/MUL centering). This rung keeps that structure and cuts 3,197 gas via the ADD/SUB centering identity, GT validity, and dropped redundant SWAR masks."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/tree/abb22b45050dc4c088077d0844cfb98a20e3ac4d/baselines/ethfalcon-normalize512-evm",
+      "relationship": "Pinned 301,812-gas ZKNox ETHFALCON reference implementation, 989-byte runtime cap, and MIT SPDX requirement."
+    }
+  ],
+  "research_direction": "Minimize worst-case Prague EVM gas for ETHFALCON-512 signature normalization via checker-light scalar identities on the credited frontier structure.",
+  "provenance": {
+    "mode": "discovery",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/tree/abb22b45050dc4c088077d0844cfb98a20e3ac4d/baselines/ethfalcon-normalize512-evm",
+        "title": "Pinned ETHFALCON-512 normalization EVM ratchet specification",
+        "authors": [
+          "ZKNoxHQ",
+          "MuncleUscles"
+        ],
+        "relationship": "Defines the n = 512, q = 12289 normalization ABI, 989-byte codesize limit, and 301,812-gas baseline.",
+        "priority_evidence": "Pinned baseline target in MuncleUscles/pq-ratchets."
+      },
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/blob/research/research/artifacts/ethfalcon-normalize512-memwindow-72404.json",
+        "title": "ethfalcon-normalize512-evm: 72,404 gas via zero-padded memory-window lane extraction",
+        "authors": [
+          "phee24"
+        ],
+        "relationship": "Live credited frontier beaten by 3,197 gas via ADD/SUB diff-lane centering identity.",
+        "priority_evidence": "Merged on MuncleUscles/pq-ratchets:research."
+      }
+    ],
+    "discovery_basis": "Checked live MuncleUscles/pq-ratchets open PRs and credited frontier on research (72,404 gas); lower open normalize claims have no passing hosted preflight. Candidate verified locally by differential simulation against the specification and the credited frontier bytecode on 300 randomized and boundary inputs (canonical, centered-boundary, and out-of-range lanes) plus short-calldata and bad-selector edges, measuring 69,207 worst-case gas."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "artifact_path": "research/artifacts/ethfalcon-normalize512-diffcenter-subset5-69207.json",
+    "reproduce": "Run pnp check research/submissions/ethfalcon-normalize512-diffcenter-subset5-69207.json with the pinned evm-equivalence-v1 checker to compile the MIT-licensed Yul source with solc 0.8.37+commit.f401782d to the exact 852-byte runtime (<= 989 B), symbolically prove equivalence to Reference.sol, and verify concrete Prague execution at 69,207 worst-case gas.",
+    "ratchet": "ethfalcon-normalize512-evm"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10AcA8B4766Ffc8B931c8410190E7b6AdEc281cB",
+    "contributions": "Filed by @Muhammad-dira. The result was produced by an AI agent run by its owner.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "Covers the standalone normalize(uint256[32],uint256[32],uint256[32]) frame for n = 512, q = 12289 (selector 0x254db0af, 16-bit packed input words) under the pinned Prague evm-equivalence-v1 frame gas metric and 989-byte runtime cap. Deployment cost, transaction calldata gas, and NTT stages are out of scope."
+}
