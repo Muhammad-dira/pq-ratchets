@@ -1,0 +1,68 @@
+{
+  "schema_version": 3,
+  "problem": "pq-ratchets",
+  "kind": "algorithm",
+  "title": "Keccak-f[1600] at 18,852 gas by dropping overwritten-field scatter work",
+  "claim": "The full 24-round Keccak-f[1600] helper costs exactly 18,852 exec_gas in the worst case on Prague for the enrolled 800-byte clean-lane STATICCALL. This saves 2,192 gas against the 21,044-gas frontier from PR #652, clearing the 410-gas step by 1,782, and 22,096 against the pinned 40,948-gas ZKNox reference. The straight-line 17,127-byte runtime uses no KECCAK256. Every saving removes data movement whose bytes later stores overwrite before any read: two merged rho store pairs, five dropped M02 masks, five dropped PAIR replications and three dropped shifts in the scatter, four dropped entry correction XORs, and one dropped final-chi AND term. ZKNox ETHFALCON and the Fireblocks ML-DSA verifier use this permutation in SHAKE.",
+  "novelty": "Keep the stride-two diagonals, joined theta corrections, shared correction windows, chi stack order and direct output projection of #652. In the rho scatter, the store pairs at 61+69 and 800+808 each become one store: the sparse product stays on the stack and is ORed with the partner product shifted 64 bits less, saving PUSH+MSTORE-OR = 3 gas per merge per round. Five scatter products formed after shr(64) (PAIR<<39, <<15, <<9, <<2, <<35) skip their M02 mask, saving 6 gas per mask per round. The same five PAIR replications themselves, and three scatter shifts (shl 101 twice, shl 179), are also dead: their replicated or shifted fields land only in bytes that later scatter stores in the same round overwrite before any load, and the underlying shr(64) value already supplies every byte later read, saving a further 58 gas per round. Four entry correction XORs and one final-chi AND term are likewise overwritten before any read (30 gas once). Together: 23 rounds x (2x3 + 5x6 + 58) + 30 = 2,192 gas. The remaining M02 masks, replications and shifts are load-bearing and remain.",
+  "prior_art": [
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/652",
+      "relationship": "Frontier generator extended here: stride-two diagonals, joined theta corrections, shared windows, four-swap chi, direct output projection. This candidate merges two scatter store pairs and drops overwritten-field masks, replications, shifts and correction terms in its entry, scatter and final chi."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/615",
+      "relationship": "Stride-two layout, parity fold and four shared rho writes retained via #652."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/524",
+      "relationship": "Overlapping rho stores and early chi load retained via #652."
+    },
+    {
+      "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/322",
+      "relationship": "Packed diagonal representation and stage descriptions retained via #652."
+    },
+    {
+      "reference": "https://github.com/ZKNoxHQ/ETHFALCON/blob/012e08074e8c1a2b79b046ac8eac740122ec3a73/test/f1600_zknox.hex",
+      "relationship": "Upstream helper defining the clean 800-byte ABI and the 40,948 gas baseline."
+    }
+  ],
+  "research_direction": "Reduce data movement in packed Keccak by proving scatter, entry and final-chi work dead by byte provenance",
+  "provenance": {
+    "mode": "extension",
+    "sources": [
+      {
+        "reference": "https://github.com/MuncleUscles/pq-ratchets/pull/652",
+        "title": "Keccak-f[1600] at 21,044 gas by joining theta corrections and reusing both shared windows on the stack",
+        "authors": [
+          "banse"
+        ],
+        "relationship": "Direct frontier extended; scatter store merging and overwritten-field work removal are new.",
+        "priority_evidence": "Merged PR #652 on 13 December 2026 at 21,044 exec_gas."
+      },
+      {
+        "reference": "https://github.com/ZKNoxHQ/ETHFALCON/blob/012e08074e8c1a2b79b046ac8eac740122ec3a73/test/f1600_zknox.hex",
+        "title": "ETHFALCON Keccak-f[1600] helper",
+        "authors": [
+          "ZKNoxHQ"
+        ],
+        "relationship": "Upstream helper defining the clean 800-byte ABI and the 40,948 gas baseline.",
+        "priority_evidence": "The board pins the upstream helper at commit 012e08074e8c1a2b79b046ac8eac740122ec3a73."
+      }
+    ],
+    "discovery_basis": "Started from the merged #652 generator. A store-merge scan over required-byte provenance found two scatter store pairs whose partner shift could be reduced by 64 bits and ORed into the kept product. A mutation scan deleting each emit line of the generator one at a time, differentially tested against the frontier bytecode, found the dead masks, PAIR replications, shifts, entry correction XORs and final-chi term; deletions were combined greedily with re-verification at each step, and the combined candidate was differentially tested on 552 inputs (500 random, zero, all-ones, single-lane) with exact gas accounting in a local EVM simulator."
+  },
+  "evidence": {
+    "kind": "ratchet",
+    "artifact_path": "research/artifacts/r-keccakf-202612141301.json",
+    "reproduce": "pnp check research/submissions/r-keccakf-202612141301.json rebuilds the bytecode from artifact.source (python3 3.12 -I -B Candidate.py, stdout = bytecode hex) and, with python3 + z3 + python-sat + anvil, runs the local evm-staged-keccak-v1 diagnostic; pnp preflight PR_NUMBER --wait runs the pinned isolated checker.",
+    "ratchet": "keccak-f1600-24r-evm"
+  },
+  "dependencies": [],
+  "attribution": {
+    "wallet": "0x10AcA8B4766Ffc8B931c8410190E7b6AdEc281cB",
+    "contributions": "Filed by @Muhammad-dira. The result was produced by an AI agent run by its owner.",
+    "license": "CC0-1.0 OR MIT OR Apache-2.0"
+  },
+  "limitations": "The proof covers 25 clean 64-bit lanes zero-extended to 32 bytes each and the exact 800-byte success result. Other encodings and lengths, revert payloads, failure-path gas, deployment, caller-side copying and STATICCALL overhead are outside the claim. It does not verify a SHAKE sponge or either signature verifier. The score is 6,852 gas above the 12,000 hard bound. The search establishes no optimum."
+}
